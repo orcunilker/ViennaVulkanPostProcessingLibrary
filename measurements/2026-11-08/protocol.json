@@ -1,0 +1,140 @@
+{
+  "date": "2026-11-08",
+  "purpose": "Repetition of the chain series of 2026-11-06 with the same program, the same configurations and the same protocol, with fewer programs in the background. It checks whether the difference between the sessions of 2026-10-25 and 2026-11-06 for the same configurations (up to 5.5 % in GPU time and up to 12.6 % in call time for the mean cost of an effect, Section 5.4 of the thesis) and the results of Table 5.6 repeat.",
+  "repeats": "../chains-2026-11-06/protocol.json",
+  "fixed_before_main_series": true,
+  "phases": [
+    "standalone",
+    "standalone-gpu"
+  ],
+  "program": "MyVVPP at tag measurements-2026-11-06 (aa38cfa, branch benchmark) without local changes, built anew into build-chains-2026-11-08-release and build-chains-2026-11-08-debug with the same generator and compiler (build.sh). The release bench is byte-identical to the program measured on 2026-11-06, the shader headers are byte-identical to the build of v1.0 (logs/build-*.log, source-state.json).",
+  "variants": {
+    "without timestamps": "standalone.csv, VVPP_GPU_TIMESTAMPS unset: the program records only apply() and writes gpu_ms = 0, like the bench of 2026-09-25 (2a3b81f)",
+    "with timestamps": "standalone-gpu.csv, VVPP_GPU_TIMESTAMPS=1: two timestamps directly before and after apply(), like the bench of 2026-10-24 (63631c5)"
+  },
+  "standalone": {
+    "rounds": 20,
+    "warmup": 500,
+    "iterations": 500,
+    "sizes": [
+      [
+        1920,
+        1080
+      ],
+      [
+        3840,
+        2160
+      ]
+    ],
+    "effects": [
+      "tonemap",
+      "chromatic",
+      "greyscale",
+      "vignette",
+      "filmgrain",
+      "colorgrade",
+      "solarize",
+      "sabattier",
+      "emboss",
+      "sobel",
+      "speedlines",
+      "highlight",
+      "segmentation",
+      "dither",
+      "invert"
+    ],
+    "chains": {
+      "vsg3": [
+        "chromatic",
+        "vignette",
+        "filmgrain"
+      ],
+      "vve5": [
+        "chromatic",
+        "vignette",
+        "tonemap",
+        "greyscale",
+        "filmgrain"
+      ],
+      "full": [
+        "tonemap",
+        "chromatic",
+        "greyscale",
+        "vignette",
+        "filmgrain",
+        "colorgrade",
+        "solarize",
+        "sabattier",
+        "emboss",
+        "sobel",
+        "speedlines",
+        "highlight",
+        "segmentation",
+        "dither",
+        "invert"
+      ],
+      "invert3": [
+        "invert",
+        "invert",
+        "invert"
+      ],
+      "invert5": [
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert"
+      ],
+      "invert15": [
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert"
+      ]
+    },
+    "configurations": [
+      "empty",
+      "tonemap",
+      "chromatic",
+      "greyscale",
+      "vignette",
+      "filmgrain",
+      "colorgrade",
+      "solarize",
+      "sabattier",
+      "emboss",
+      "sobel",
+      "speedlines",
+      "highlight",
+      "segmentation",
+      "dither",
+      "invert",
+      "full",
+      "vsg3",
+      "vve5",
+      "invert3",
+      "invert5",
+      "invert15"
+    ],
+    "settings": "default settings of the library for every effect, as in the series of 2026-10-25; the example applications set other values (e.g. exposure 0.6)",
+    "expected_runs_per_variant": 880,
+    "order": "random resolution blocks per round; random configurations inside each block (bench.sh, sort -R)",
+    "measured": "mean_ms: wall-clock time of reset, recording, submission and waiting per call; gpu_ms (with timestamps only): difference of two timestamps written directly before and after apply()"
+  },
+  "execution": "two sequential phases in one session, as on 2026-11-06; release build without validation or capture layers (checked with VK_LOADER_DEBUG=layer); MoltenVK ICD of Vulkan SDK 1.4.357.1; Python 3.13 from Homebrew and /bin/bash both native arm64 (checked before every phase); caffeinate -dims against display and system sleep; AC power, battery held at 80 % and not charging. Unlike on 2026-11-06, the student closed background programs: the computer was restarted at 20:49, Google Drive did not run, the system extension of the antivirus program was terminated (waiting to uninstall on reboot); Finder, VS Code and Safari stayed open and idle, the MySQL server ran idle (source-state.json). As on 2026-11-06, the display sleeps during the main series (Display Asleep: Yes and WindowServer at about 2 % CPU at all phase borders in ../chains-2026-11-06/source-state.json and session.json): pmset displaysleepnow before the third pilot, the screen locks with the display, but nothing is drawn while the display sleeps. With the display awake, the pilots gave times at 1920x1080 between -2 and +13 % of the pilot of 2026-11-06, most of them 6 to 13 % above it, with the screen locked (the lock screen plays a video wallpaper) and also with the screen unlocked and VS Code in front, while 3840x2160 stayed within -5 to +7 %. The main series starts after the contacts sync and Spotlight indexing after the restart had settled (22:20, no process apart from WindowServer, kernel_task and VS Code at 8 % CPU or more, three samples in a row). The computer is not used during the session. Display state, lock state, video and screen saver processes, load and top are recorded at the start and end of every phase (session.json).",
+  "checks": "validation.json: every configuration of both variants once in the debug build with the validation layer (88 runs) and the tests testlib, pixeltest and cleanuptest, no message, layer loading confirmed by the loader; checks.json: architecture of all programs, no layer in the release program, gpu_ms 0 without and positive with the variable",
+  "pilot": "40 runs each with the display awake and the screen locked (pilot/runs.csv), with the display awake and the screen unlocked (pilot/runs-unlocked.csv) and with the display asleep directly before the main series (pilot/runs-display-asleep.csv): empty, invert, invert15, vve5 and full at both sizes, both variants, two rounds, the same random order each time; excluded from the analysis",
+  "statistics": "Run means; per round the deviation of a chain from its prediction, T(chain) - (T(empty) + sum over the effects of the chain of (T(effect) - T(empty))), for invert<n> the single invert n times; pointwise t-based 95% confidence intervals; two-sided t tests and Wilcoxon signed-rank tests as a check; Holm family of the six chains at both sizes (12 tests) per kind of time. Chains with the same number of passes (vsg3 and invert3, vve5 and invert5, full and invert15) are compared by the paired difference of their deviations in ms, Holm over these six comparisons per kind of time. No equivalence claim from non-rejection. Unchanged from 2026-11-06. In addition, compare.py compares the empty chain, the mean cost of the 15 single effects and the deviation of the full chain between the sessions of 2026-10-25, 2026-11-06 and 2026-11-08 with Welch t tests over the 20 round values, without correction and only for orientation, and sets the decisions of Table 5.6 of both chain series side by side.",
+  "failure_policy": "Stop on a process failure; preserve partial data and logs. No slow valid observation is discarded."
+}

@@ -4,7 +4,9 @@ Timing data and analysis scripts behind chapter 5 of the master's thesis *Post-p
 for Vulkan game engines* (University of Vienna, 2026). All runs took place on a MacBook Pro with an
 Apple M4 Pro under macOS 15.7.9 with MoltenVK of the Vulkan SDK 1.4.357.1, in release builds without
 the validation layer. Every configuration had run once before in a debug build with the validation
-layer, which reported no error in the library's commands.
+layer, which reported no error in the library's commands. The display of the computer was on during
+the series of 2026-10-25 and the chain series of 2026-11-08 and asleep during the earlier run of the
+chain series on 2026-11-06.
 
 ## Programs
 
@@ -17,10 +19,10 @@ layer, which reported no error in the library's commands.
     [`2a3b81f`](https://github.com/orcunilker/ViennaVulkanPostProcessingLibrary/tree/2a3b81fcb140e5ee6660bbc49f0b072711d8ef23)
   - Series of 2026-10-25 with GPU timestamps: commit
     [`63631c5`](https://github.com/orcunilker/ViennaVulkanPostProcessingLibrary/tree/63631c5d41a26e38ea06e8bd48bb9cb59534615a)
-  - Chain series of 2026-11-06, both variants from one program (timestamps with
-    `VVPP_GPU_TIMESTAMPS=1`): tag `measurements-2026-11-06`, the commit that adds this folder. The
-    function `setInvertPasses()` exists only on this branch and fills the chain with the invert shader
-    for `invert3`, `invert5` and `invert15`.
+  - Chain series, both variants from one program (timestamps with `VVPP_GPU_TIMESTAMPS=1`): tag
+    `measurements-2026-11-06`, the commit that added this folder. The run of 2026-11-08 used the same
+    program, built anew from this tag. The function `setInvertPasses()` exists only on this branch and
+    fills the chain with the invert shader for `invert3`, `invert5` and `invert15`.
 - Engine benchmark: `examples/postprocessing_measure` in the fork of the Vienna Vulkan Engine, commit
   [`96c8215`](https://github.com/orcunilker/VVE-using-VVPPL/tree/96c821569a0cfaa585dc81f4b6347e8f584bea0b)
   on the branch `V3_measurement`, with the library `v1.0`. Its timestamps are written only with
@@ -39,11 +41,13 @@ configuration ran once.
     chain and the full chain. `mean_ms` is the frame time, `gpu_post_ms` the post-processing GPU
     time and `gpu_frame_ms` the GPU time of the whole command buffer, both 0 without timestamps.
   - `protocol.json`: the protocol fixed before the series.
-- `2026-11-06/`: the chain series of Table 5.6 and Figure 5.4, 20 rounds. Besides the configurations
+- `2026-11-08/`: the chain series of Table 5.6 and Figure 5.4, 20 rounds. Besides the configurations
   of the standalone benchmark above, the default chains of the example applications (`vsg3`:
   chromatic aberration, vignette and film grain, `vve5`: in addition tonemapping and grayscale) and
   the invert shader repeated in three, five and fifteen passes (`invert3`, `invert5`, `invert15`).
   `protocol.json` lists the effects of every chain.
+- `2026-11-06/`: the earlier run of the chain series with the same program and configurations, during
+  which the display was asleep. Section 5.4 compares it with the other two series.
 
 ## Reproducing the tables and figures
 
@@ -53,7 +57,8 @@ scipy 1.18.1 and matplotlib 3.11.2. From this folder:
 ```sh
 python3 analyze.py 2026-10-25/standalone.csv effect_cost.tex . 2026-10-25/standalone-gpu.csv
 python3 analyze_engine.py 2026-10-25/engine.csv engine_cost.tex . 2026-10-25/engine-gpu.csv
-python3 analyze_chains.py 2026-11-06/standalone.csv 2026-11-06/standalone-gpu.csv chain_cost.tex .
+python3 analyze_chains.py 2026-11-08/standalone.csv 2026-11-08/standalone-gpu.csv chain_cost.tex .
+python3 compare_series.py 2026-10-25 2026-11-06 2026-11-08
 ```
 
 `analyze.py` writes Table 5.4 (`effect_cost.tex`) and Figure 5.2 (`eval_additivity.pgf`),
@@ -61,5 +66,6 @@ python3 analyze_chains.py 2026-11-06/standalone.csv 2026-11-06/standalone-gpu.cs
 `analyze_chains.py` Table 5.6 (`chain_cost.tex`) and Figure 5.4 (`eval_chains.pgf`). All three print
 the differences, confidence intervals and p-values that chapter 5 reports: paired differences per
 round, 95 % confidence intervals, t-tests with the Holm correction and the Wilcoxon signed-rank test
-as a check. In the thesis, `engine_cost.tex` additionally has three `\phantom{{<}\,}` set by hand
+as a check. `compare_series.py` prints the empty chain and the mean cost of an effect in each series
+and their differences between the series, which Section 5.4 reports. In the thesis, `engine_cost.tex` additionally has three `\phantom{{<}\,}` set by hand
 for the alignment of the column.
