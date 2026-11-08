@@ -202,6 +202,10 @@ namespace vvppl {
         void removeDither();
         ///@}
 
+        /// @brief Measurement branch only: replaces the chain by @p count passes of the invert shader, which the add
+        /// functions allow only once. apply() records these passes like any other chain.
+        void setInvertPasses(uint32_t count);
+
     private:
         VkDevice m_device;
         VkPhysicalDevice m_physicalDevice;

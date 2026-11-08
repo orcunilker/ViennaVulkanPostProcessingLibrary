@@ -396,6 +396,12 @@ namespace vvppl {
     void PostProcessing::addInvert() { addEffect(EFFECT_INVERT, invert_spv, invert_spv_sizeInBytes, nullptr, 0); }
     void PostProcessing::removeInvert() { removeEffect(EFFECT_INVERT); }
 
+    // measurement branch only: a chain whose passes all run the same shader, for the benchmark
+    void PostProcessing::setInvertPasses(uint32_t count) {
+        addInvert();
+        m_effects.assign(count, Effect{EFFECT_INVERT, m_pipelines[EFFECT_INVERT], nullptr, 0});
+    }
+
     SolarizeSettings& PostProcessing::addSolarize() {
         addEffect(EFFECT_SOLARIZE, solarize_spv, solarize_spv_sizeInBytes, &m_solarizeSettings,
                   sizeof(SolarizeSettings));
