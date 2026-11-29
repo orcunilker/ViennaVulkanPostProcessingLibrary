@@ -324,6 +324,8 @@ int main() {
         tonemap.exposure = 0.9;
         auto& colorgrade = pp.addColorGrade();
         colorgrade.saturation = 1.5F;
+        auto& sharpen = pp.addSharpen();
+        sharpen.sharpness = 0.5F;
         pp.addSolarize();
         pp.addSabattier();
         pp.addEmboss();

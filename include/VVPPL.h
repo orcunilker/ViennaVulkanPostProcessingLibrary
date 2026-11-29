@@ -57,6 +57,12 @@ namespace vvppl {
         float gain[3]{1.0f, 1.0f, 1.0f};  ///< Multiplied per RGB channel.
     };
 
+    /// @brief Contrast-adaptive sharpening after AMD FidelityFX CAS: sharpens less where the neighborhood already has
+    /// high contrast. Expects colors in 0..1, as after tone mapping; values above 1 are clipped.
+    struct SharpenSettings {
+        float sharpness{0.0f}; ///< From the mildest sharpening (0, the default of CAS) to the strongest (1).
+    };
+
     /// @brief Dithering: adds a 4x4 Bayer pattern that hides banding in 8-bit output.
     struct DitherSettings {
         float strength{1.0f}; ///< Scales the pattern, at 1 it spans up to half an 8-bit sRGB step.
@@ -154,6 +160,24 @@ namespace vvppl {
         void apply(VkCommandBuffer cmd, VkImage src, VkImage dst, uint32_t frameIndex = 0);
 
         /**
+         * @brief Like the apply() above, but also records the layout transitions of both images.
+         *
+         * A barrier before the chain changes @p src and @p dst from the given layouts into VK_IMAGE_LAYOUT_GENERAL and
+         * waits for all earlier commands. A barrier after it changes @p dst into @p dstFinalLayout and makes the result
+         * visible to all later commands, so the host records no barrier of its own on the two images. @p src stays in
+         * VK_IMAGE_LAYOUT_GENERAL unless it is also @p dst.
+         *
+         * @param srcLayout       Layout of @p src when the GPU reaches this point of @p cmd.
+         * @param dstLayout       Layout of @p dst at the same point; VK_IMAGE_LAYOUT_UNDEFINED discards its content.
+         * @param dstFinalLayout  Layout that the next step of the host needs for @p dst.
+         * @pre The preconditions of the apply() above, except the layouts.
+         * @pre If @p src and @p dst are the same image, @p srcLayout equals @p dstLayout and is not
+         *      VK_IMAGE_LAYOUT_UNDEFINED.
+         */
+        void apply(VkCommandBuffer cmd, VkImage src, VkImageLayout srcLayout, VkImage dst, VkImageLayout dstLayout,
+                   VkImageLayout dstFinalLayout, uint32_t frameIndex = 0);
+
+        /**
          * @brief Recreates the intermediate images in a new size; the chain and the settings stay.
          * @pre The GPU no longer uses the old images: vkDeviceWaitIdle or the fences of all frames in flight.
          * @throws std::runtime_error if a Vulkan object cannot be created.
@@ -178,6 +202,8 @@ namespace vvppl {
         void removeTonemap();
         ColorGradeSettings& addColorGrade();
         void removeColorGrade();
+        SharpenSettings& addSharpen();
+        void removeSharpen();
         SegmentationSettings& addSegmentation();
         void removeSegmentation();
         HighlightSettings& addHighlight();
@@ -235,6 +261,7 @@ namespace vvppl {
             EFFECT_VIGNETTE,
             EFFECT_TONEMAP,
             EFFECT_COLOR_GRADE,
+            EFFECT_SHARPEN,
             EFFECT_SEGMENTATION,
             EFFECT_HIGHLIGHT,
             EFFECT_GREYSCALE,
@@ -273,6 +300,7 @@ namespace vvppl {
         ChromaticSettings m_chromaticSettings;
         TonemapSettings m_tonemapSettings;
         ColorGradeSettings m_colorGradeSettings;
+        SharpenSettings m_sharpenSettings;
         DitherSettings m_ditherSettings;
         SolarizeSettings m_solarizeSettings;
         SabattierSettings m_sabattierSettings;
