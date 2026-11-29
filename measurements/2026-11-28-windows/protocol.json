@@ -1,0 +1,159 @@
+{
+  "date": "2026-11-28",
+  "purpose": "First point of the supervisor's message of 2026-11-28 (BETREUER-NACHRICHT-2026-11-28.md): run the standalone benchmark on a computer with a native Vulkan driver. Portability is tested by building the library, its three test programs and the benchmark on Windows with MSVC and by running the tests and every configuration of the benchmark with the validation layer on two GPUs of two manufacturers (NVIDIA and Intel). The main series repeats the protocol of the chain series of 2026-11-08 on the NVIDIA GPU, whose driver writes the timestamps in Vulkan itself. It gives a second data point for the explanation by memory traffic (Section 5.3) and GPU times in which the timestamp after apply() waits for the final blit, so that the empty chain and the deviation of the chains from H1 can be compared with the Mac, where the GPU times probably lack this blit.",
+  "repeats": "../chains-2026-11-08/protocol.json",
+  "fixed_before_main_series": true,
+  "phases": [
+    "standalone",
+    "standalone-gpu"
+  ],
+  "computer": "notebook Timi TM1701 (Xiaomi), Intel Core i5-8250U (4 cores, 8 threads), 8 GB DDR4-2400 in two channels, Windows 11 Pro 10.0.26200, AC power",
+  "gpus": {
+    "mx150": {
+      "measured": true,
+      "name": "NVIDIA GeForce MX150",
+      "device": "discrete GPU (GP108, device ID 0x1d12), NVIDIA driver 581.29 (Vulkan 1.4.312), no display attached (Optimus: the Intel GPU drives the display)",
+      "memory": "2 GB GDDR5, 64-bit bus, 5010 MT/s (nvidia-smi: memory clock 2505 MHz)",
+      "memory_bandwidth_gb_s": 40.08,
+      "icd": "C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\nvxii.inf_amd64_2cd244ac658bfd42\\nv-vk64.json"
+    },
+    "uhd620": {
+      "measured": false,
+      "name": "Intel(R) UHD Graphics 620",
+      "device": "integrated GPU of the i5-8250U (device ID 0x5917), Intel driver 31.0.101.2114 (Vulkan 1.3.215); only validation, tests and checks, no timing series",
+      "memory": "system memory, DDR4-2400 in two channels",
+      "memory_bandwidth_gb_s": 38.4,
+      "icd": "C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\iigd_dch.inf_amd64_d8bdffa26077ee9a\\igvk64.json"
+    }
+  },
+  "program": "MyVVPP sources byte-identical to the 32 files hashed before the series of 2026-11-08 on the Mac, i.e. tag measurements-2026-11-06 (aa38cfa, branch benchmark); the working tree is at a03aff8 (tag measurements-2026-11-08, same sources), with only the file mode of tests/bench.sh lost by the copy from the Mac (MyVVPP-working-tree.patch). Built anew into MyVVPP/build-windows-2026-11-28-release and -debug with MSVC 19.43.34809 (Visual Studio 2022 17.13) through CMake 3.31.6 (Visual Studio generator, x64) and slangc 2026.17 of the Vulkan SDK 1.4.363.1, without a compiler warning at the warning level of the project. The SPIR-V of all 15 shaders is identical to the build on the Mac apart from debug names (OpName), which the newer slangc writes differently (build.py, build.json).",
+  "variants": {
+    "without timestamps": "standalone-mx150.csv, VVPP_GPU_TIMESTAMPS unset: the program records only apply() and writes gpu_ms = 0",
+    "with timestamps": "standalone-gpu-mx150.csv, VVPP_GPU_TIMESTAMPS=1: two timestamps directly before and after apply()"
+  },
+  "standalone": {
+    "rounds": 20,
+    "warmup": 500,
+    "iterations": 500,
+    "sizes": [
+      [
+        1920,
+        1080
+      ],
+      [
+        3840,
+        2160
+      ]
+    ],
+    "effects": [
+      "tonemap",
+      "chromatic",
+      "greyscale",
+      "vignette",
+      "filmgrain",
+      "colorgrade",
+      "solarize",
+      "sabattier",
+      "emboss",
+      "sobel",
+      "speedlines",
+      "highlight",
+      "segmentation",
+      "dither",
+      "invert"
+    ],
+    "chains": {
+      "vsg3": [
+        "chromatic",
+        "vignette",
+        "filmgrain"
+      ],
+      "vve5": [
+        "chromatic",
+        "vignette",
+        "tonemap",
+        "greyscale",
+        "filmgrain"
+      ],
+      "full": [
+        "tonemap",
+        "chromatic",
+        "greyscale",
+        "vignette",
+        "filmgrain",
+        "colorgrade",
+        "solarize",
+        "sabattier",
+        "emboss",
+        "sobel",
+        "speedlines",
+        "highlight",
+        "segmentation",
+        "dither",
+        "invert"
+      ],
+      "invert3": [
+        "invert",
+        "invert",
+        "invert"
+      ],
+      "invert5": [
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert"
+      ],
+      "invert15": [
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert",
+        "invert"
+      ]
+    },
+    "configurations": [
+      "empty",
+      "tonemap",
+      "chromatic",
+      "greyscale",
+      "vignette",
+      "filmgrain",
+      "colorgrade",
+      "solarize",
+      "sabattier",
+      "emboss",
+      "sobel",
+      "speedlines",
+      "highlight",
+      "segmentation",
+      "dither",
+      "invert",
+      "full",
+      "vsg3",
+      "vve5",
+      "invert3",
+      "invert5",
+      "invert15"
+    ],
+    "settings": "default settings of the library for every effect, as in the series on the Mac",
+    "expected_runs_per_variant": 880,
+    "order": "random resolution blocks per round; random configurations inside each block (bench.sh, sort -R)",
+    "measured": "mean_ms: wall-clock time (std::chrono::steady_clock) of reset, recording, submission and waiting per call; gpu_ms (with timestamps only): difference of two timestamps written directly before and after apply()"
+  },
+  "execution": "two sequential phases in one session on the MX150, as on the Mac. MyVVPP/tests/bench.sh runs unchanged in Git Bash 5.2.37 (GNU sort -R, seq), with bench-lf.sh as the benchmark program, which removes the carriage return that the Windows C runtime writes before each line break, so that the CSV lines are the same as on the Mac. VK_DRIVER_FILES restricts the loader to the NVIDIA driver, so that the program, which takes the first device, runs on the MX150. Release build without the validation layer (checked with VK_LOADER_DEBUG=layer); the NVIDIA driver adds its two implicit layers VK_LAYER_NV_optimus and VK_LAYER_NV_present to every Vulkan program on this computer, also to the release program. Python 3.13.17 (x64) starts the phases; run_main.py runs as a one-time task of the Windows Task Scheduler with normal process priority (task priority 5), so that the series does not depend on the VS Code window from which it was started. SetThreadExecutionState keeps Windows from sleeping (sleep after idle is off on AC anyway). During each phase nvidia-smi writes the performance state, temperature, clocks, the reasons for lowered clocks and the utilization every 30 s (logs/*-nvidia-smi.csv). Power plan Balanced (Windows default) and driver settings unchanged. Windows reports a pending restart for updates; active hours 08:00-02:00 exclude an automatic restart during the session. The computer was set up and the series started in a Remote Desktop session (qwinsta), which stays connected or disconnected as the student leaves it; nobody works on the computer during the session. Session state, battery, load, the busiest programs and the GPU state are recorded at the start and end of every phase (session-mx150.json).",
+  "checks": "validation-mx150.json and validation-uhd620.json: every configuration of both variants once in the debug build with the validation layer (88 runs per GPU) and the tests testlib, pixeltest and cleanuptest, no message, layer loading and GPU confirmed by the loader; the image of testlib compared with the one written on the Mac. checks-mx150.json and checks-uhd620.json: x64 programs, no validation layer in the release program, gpu_ms 0 without and positive with the variable. logs/control-validation-output-mx150.log (not part of the protocol): with all report flags and best practices switched on, the layer's messages appear in the output, so the empty message lists are not an artifact of the output channel.",
+  "pilot": "40 runs on the MX150 (pilot/runs-mx150.csv): empty, invert, invert15, vve5 and full at both sizes, both variants, two rounds in random order; excluded from the analysis. The GPU times of the two rounds differ by at most 0.011 %, also for the empty chain at 1920x1080 with about 1 s of warm-up, the call times by up to 9.4 % (invert at 1920x1080). Three samples of nvidia-smi during the pilot showed 56 to 59 C and no reason for lowered clocks. The protocol of the Mac is kept unchanged.",
+  "statistics": "Unchanged from the chain series of 2026-11-08: run means; per round the deviation of a chain from its prediction, T(chain) - (T(empty) + sum over the effects of the chain of (T(effect) - T(empty))), for invert<n> the single invert n times; pointwise t-based 95% confidence intervals; two-sided t tests and Wilcoxon signed-rank tests as a check; Holm family of the six chains at both sizes (12 tests) per kind of time; chains with the same number of passes compared by the paired difference of their deviations in ms, Holm over these six comparisons per kind of time. No equivalence claim from non-rejection. In addition, summarize.py compares the results with the second series on the Mac (../chains-2026-11-08/results/summary.json) only descriptively, without tests across the two computers, and applies the read and write model of Section 5.3 (16 bytes per pixel for an effect, 28 bytes per pixel for the two blits of the empty chain) to the mean GPU times of both computers.",
+  "failure_policy": "Stop on a process failure; preserve partial data and logs. No slow valid observation is discarded."
+}

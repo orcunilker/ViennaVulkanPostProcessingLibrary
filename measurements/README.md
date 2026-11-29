@@ -1,12 +1,13 @@
 # Measurements of the thesis
 
-Timing data and analysis scripts behind chapter 5 of the master's thesis *Post-processing library
-for Vulkan game engines* (University of Vienna, 2026). All runs took place on a MacBook Pro with an
-Apple M4 Pro under macOS 15.7.9 with MoltenVK of the Vulkan SDK 1.4.357.1, in release builds without
-the validation layer. Every configuration had run once before in a debug build with the validation
-layer, which reported no error in the library's commands. The display of the computer was on during
-the series of 2026-10-25 and the chain series of 2026-11-08 and asleep during the earlier run of the
-chain series on 2026-11-06.
+Timing data and analysis scripts behind chapter 5 of the master's thesis *Post-processing library for
+Vulkan game engines* (University of Vienna, 2026). Except for the series of 2026-11-28, all runs took
+place on a MacBook Pro with an Apple M4 Pro under macOS 15.7.9 with MoltenVK of the Vulkan SDK
+1.4.357.1, in release builds without the validation layer. Every configuration had run once before in
+a debug build with the validation layer, which reported no error in the library's commands. The
+display of the computer was on during the series of 2026-10-25 and the chain series of 2026-11-08, and
+asleep during the earlier run of the chain series on 2026-11-06. The series of 2026-11-28 repeated the chain series on a second computer, a
+notebook with Windows 11 and an NVIDIA GeForce MX150 (driver 581.29).
 
 ## Programs
 
@@ -23,6 +24,8 @@ chain series on 2026-11-06.
     `measurements-2026-11-06`, the commit that added this folder. The run of 2026-11-08 used the same
     program, built anew from this tag. The function `setInvertPasses()` exists only on this branch and
     fills the chain with the invert shader for `invert3`, `invert5` and `invert15`.
+  - Series of 2026-11-28 on the second computer: the same program, built with MSVC 19.43 (Visual
+    Studio 2022) and slangc of the Vulkan SDK 1.4.363.1.
 - Engine benchmark: `examples/postprocessing_measure` in the fork of the Vienna Vulkan Engine, commit
   [`96c8215`](https://github.com/orcunilker/VVE-using-VVPPL/tree/96c821569a0cfaa585dc81f4b6347e8f584bea0b)
   on the branch `V3_measurement`, with the library `v1.0`. Its timestamps are written only with
@@ -48,6 +51,8 @@ configuration ran once.
   `protocol.json` lists the effects of every chain.
 - `2026-11-06/`: the earlier run of the chain series with the same program and configurations, during
   which the display was asleep. Section 5.4 compares it with the other two series.
+- `2026-11-28-windows/`: the chain series repeated with the same configurations and protocol on the
+  NVIDIA GeForce MX150 of the second computer, Table 5.7 together with the chain series of 2026-11-08.
 
 ## Reproducing the tables and figures
 
@@ -59,6 +64,8 @@ python3 analyze.py 2026-10-25/standalone.csv effect_cost.tex . 2026-10-25/standa
 python3 analyze_engine.py 2026-10-25/engine.csv engine_cost.tex . 2026-10-25/engine-gpu.csv
 python3 analyze_chains.py 2026-11-08/standalone.csv 2026-11-08/standalone-gpu.csv chain_cost.tex .
 python3 compare_series.py 2026-10-25 2026-11-06 2026-11-08
+python3 compare_computers.py 2026-11-08/standalone-gpu.csv 2026-11-28-windows/standalone-gpu.csv computers.tex
+mkdir -p windows && python3 analyze_chains.py 2026-11-28-windows/standalone.csv 2026-11-28-windows/standalone-gpu.csv windows/chain_cost.tex windows
 ```
 
 `analyze.py` writes Table 5.4 (`effect_cost.tex`) and Figure 5.2 (`eval_additivity.pgf`),
@@ -69,3 +76,8 @@ round, 95 % confidence intervals, t-tests with the Holm correction and the Wilco
 as a check. `compare_series.py` prints the empty chain and the mean cost of an effect in each series
 and their differences between the series, which Section 5.4 reports. In the thesis, `engine_cost.tex` additionally has three `\phantom{{<}\,}` set by hand
 for the alignment of the column.
+
+`compare_computers.py` writes Table 5.7 (`computers.tex`) and prints the costs of the pointwise
+effects, the read and write model and the deviations of the chains on both computers. Run on the
+series of the second computer, `analyze_chains.py` prints the tests of its chains that Section 5.3
+reports; its table and figure are not part of the thesis.
