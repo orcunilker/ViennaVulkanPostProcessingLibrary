@@ -23,8 +23,8 @@ WARMUP=500
 ITERATIONS=500
 SIZES="1920x1080 3840x2160"
 # the empty chain, the 15 single effects, the full chain, the default chains of the example applications
-# and the invert shader repeated in three, five and fifteen passes
-CONFIGS="empty full tonemap chromatic greyscale vignette filmgrain colorgrade solarize sabattier emboss sobel speedlines highlight segmentation dither invert vsg3 vve5 invert3 invert5 invert15"
+# and the invert shader repeated in three, five and fifteen passes; a later series sets its own list in VVPP_CONFIGS
+CONFIGS=${VVPP_CONFIGS:-"empty full tonemap chromatic greyscale vignette filmgrain colorgrade solarize sabattier emboss sobel speedlines highlight segmentation dither invert vsg3 vve5 invert3 invert5 invert15"}
 
 echo "round,config,width,height,warmup,iterations,mean_ms,gpu_ms" > "$OUT"
 
