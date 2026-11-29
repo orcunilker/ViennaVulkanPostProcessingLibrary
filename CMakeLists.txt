@@ -26,7 +26,8 @@ file(MAKE_DIRECTORY ${GENERATED_DIR})
 find_program(SLANGC slangc HINTS $ENV{VULKAN_SDK}/bin REQUIRED)
 
 set(SHADERS invert greyscale vignette filmgrain chromatic tonemap colorgrade dither
-  solarize sabattier emboss sobel speedlines highlight segmentation sharpen)
+  solarize sabattier emboss sobel speedlines highlight segmentation sharpen
+  merged) # merged: measurement branch only
 set(GENERATED_HEADERS "")
 foreach(SHADER ${SHADERS})
   add_custom_command(

@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <cstdio>
 #include <cstring>
 #include <stdexcept>
 
@@ -171,6 +172,77 @@ void uploadPattern(VkDevice device, VkPhysicalDevice physicalDevice, VkQueue que
 	vkFreeMemory(device, memory, nullptr);
 }
 
+// Check runs only: copies dst, which the second blit of the last apply() wrote, into a file as raw BGRA bytes.
+void dumpImage(VkDevice device, VkPhysicalDevice physicalDevice, VkQueue queue, VkCommandBuffer cmd, VkImage image,
+	uint32_t width, uint32_t height, const char* path) {
+	const VkDeviceSize bytes = VkDeviceSize(width) * height * 4;
+
+	// a host-visible buffer receives the pixels
+	VkBufferCreateInfo info{};
+	info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+	info.size = bytes;
+	info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+	info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+	VkBuffer buffer = VK_NULL_HANDLE;
+	if (vkCreateBuffer(device, &info, nullptr, &buffer) != VK_SUCCESS) {
+		throw std::runtime_error("vkCreateBuffer failed");
+	}
+	VkMemoryRequirements requirements{};
+	vkGetBufferMemoryRequirements(device, buffer, &requirements);
+	VkMemoryAllocateInfo allocation{};
+	allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+	allocation.allocationSize = requirements.size;
+	allocation.memoryTypeIndex = findMemoryType(physicalDevice, requirements.memoryTypeBits,
+		VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+	VkDeviceMemory memory = VK_NULL_HANDLE;
+	if (vkAllocateMemory(device, &allocation, nullptr, &memory) != VK_SUCCESS ||
+		vkBindBufferMemory(device, buffer, memory, 0) != VK_SUCCESS) {
+		throw std::runtime_error("readback allocation failed");
+	}
+
+	// wait for the second blit, copy the image in GENERAL and make the copy visible to the CPU
+	beginCommand(cmd);
+	VkImageMemoryBarrier barrier{};
+	barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+	barrier.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+	barrier.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+	barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+	barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+	barrier.image = image;
+	barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+	barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+	barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+	barrier.subresourceRange.levelCount = 1;
+	barrier.subresourceRange.layerCount = 1;
+	vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr,
+		1, &barrier);
+	VkBufferImageCopy copy{};
+	copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+	copy.imageSubresource.layerCount = 1;
+	copy.imageExtent = {width, height, 1};
+	vkCmdCopyImageToBuffer(cmd, image, VK_IMAGE_LAYOUT_GENERAL, buffer, 1, &copy);
+	VkMemoryBarrier toHost{};
+	toHost.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+	toHost.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+	toHost.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+	vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &toHost, 0, nullptr, 0,
+		nullptr);
+	submitAndWait(queue, cmd);
+
+	void* mapped = nullptr;
+	if (vkMapMemory(device, memory, 0, bytes, 0, &mapped) != VK_SUCCESS) {
+		throw std::runtime_error("vkMapMemory failed");
+	}
+	FILE* file = std::fopen(path, "wb");
+	if (file == nullptr || std::fwrite(mapped, 1, bytes, file) != bytes) {
+		throw std::runtime_error(std::string("cannot write ") + path);
+	}
+	std::fclose(file);
+	vkUnmapMemory(device, memory);
+	vkDestroyBuffer(device, buffer, nullptr);
+	vkFreeMemory(device, memory, nullptr);
+}
+
 // All fifteen effects; the library determines their execution order.
 const std::vector<std::string> fullChain = {
 	"tonemap", "chromatic", "greyscale", "vignette", "filmgrain", "colorgrade", "solarize",
@@ -181,6 +253,10 @@ const std::vector<std::string> fullChain = {
 // and both versions of the Vienna Vulkan Engine (vve5), here with the default settings of the library.
 const std::vector<std::string> vsgChain = {"vignette", "chromatic", "filmgrain"};
 const std::vector<std::string> vveChain = {"chromatic", "vignette", "tonemap", "greyscale", "filmgrain"};
+
+// three pointwise effects that follow each other in the chain; as three passes (tcg3) they are compared with the
+// shader of the measurement branch that computes all three in one pass (merged)
+const std::vector<std::string> mergedChain = {"tonemap", "colorgrade", "greyscale"};
 
 // adds one effect by its command-line name, with the default settings of the library
 void addEffect(vvppl::PostProcessing& pp, const std::string& name) {
@@ -199,6 +275,7 @@ void addEffect(vvppl::PostProcessing& pp, const std::string& name) {
 	else if (name == "segmentation") pp.addSegmentation();
 	else if (name == "dither") pp.addDither();
 	else if (name == "invert") pp.addInvert();
+	else if (name == "sharpen") pp.addSharpen();
 	else throw std::runtime_error("unknown effect: " + name);
 }
 
@@ -221,7 +298,7 @@ int main(int argc, char* argv[]) {
 
 	// ### command line: bench <width> <height> <config> <warmup> <iterations>
 	if (argc != 6) {
-		std::cerr << "usage: bench <width> <height> <empty|full|vsg3|vve5|invert<n>|effect> <warmup> <iterations>\n";
+		std::cerr << "usage: bench <width> <height> <empty|full|vsg3|vve5|tcg3|merged|invert<n>|effect> <warmup> <iterations>\n";
 		return 1;
 	}
 	const uint32_t width = (uint32_t)std::stoul(argv[1]);
@@ -411,9 +488,12 @@ int main(int argc, char* argv[]) {
 	VkImage src = createImage(device, physicalDevice, width, height, VK_FORMAT_R16G16B16A16_SFLOAT,
 		VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, srcMemory);
 
+	// only a check run with VVPP_DUMP=<file> copies dst into a file afterwards, which needs the usage flag for copying
+	// from it; timed runs create dst as before
+	const char* dumpPath = std::getenv("VVPP_DUMP");
 	VkDeviceMemory dstMemory = VK_NULL_HANDLE;
 	VkImage dst = createImage(device, physicalDevice, width, height, VK_FORMAT_B8G8R8A8_SRGB,
-		VK_IMAGE_USAGE_TRANSFER_DST_BIT, dstMemory);
+		VK_IMAGE_USAGE_TRANSFER_DST_BIT | (dumpPath != nullptr ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0), dstMemory);
 
 
 
@@ -462,6 +542,10 @@ int main(int argc, char* argv[]) {
 			for (const std::string& name : vsgChain) addEffect(pp, name);
 		} else if (config == "vve5") {
 			for (const std::string& name : vveChain) addEffect(pp, name);
+		} else if (config == "tcg3") {
+			for (const std::string& name : mergedChain) addEffect(pp, name);
+		} else if (config == "merged") {
+			pp.setMergedPass();
 		} else if (config.rfind("invert", 0) == 0 && config.size() > 6) {
 			// invert3, invert5, invert15: the invert shader in this many passes
 			pp.setInvertPasses((uint32_t)std::stoul(config.substr(6)));
@@ -500,6 +584,11 @@ int main(int argc, char* argv[]) {
 		// config,width,height,warmup,iterations,mean_ms,gpu_ms
 		std::cout << config << "," << width << "," << height << "," << warmup << ","
 			<< iterations << "," << total.count() / iterations << "," << gpuTotal / iterations << "\n";
+
+		// check runs only: the result of the last call as raw BGRA bytes, to compare two configurations
+		if (dumpPath != nullptr) {
+			dumpImage(device, physicalDevice, computeQueue, cmd, dst, width, height, dumpPath);
+		}
 	} // pp has to be destroyed before the device
 
 

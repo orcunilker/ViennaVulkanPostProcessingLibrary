@@ -232,6 +232,10 @@ namespace vvppl {
         /// functions allow only once. apply() records these passes like any other chain.
         void setInvertPasses(uint32_t count);
 
+        /// @brief Measurement branch only: replaces the chain by one pass of a shader that combines tone mapping, color
+        /// grading and greyscale with their default settings, for the comparison with the same effects in three passes.
+        void setMergedPass();
+
     private:
         VkDevice m_device;
         VkPhysicalDevice m_physicalDevice;
@@ -313,6 +317,15 @@ namespace vvppl {
         SpeedLinesSettings m_speedLinesSettings;
         HighlightSettings m_highlightSettings;
         SegmentationSettings m_segmentationSettings;
+
+        // measurement branch only: the settings of the merged pass in the order of its push constants, and its pipeline
+        struct MergedSettings {
+            TonemapSettings tonemap;
+            ColorGradeSettings colorGrade;
+            GreyscaleSettings greyscale;
+        };
+        MergedSettings m_mergedSettings;
+        VkPipeline m_mergedPipeline{VK_NULL_HANDLE};
     };
 
 } // namespace vvppl

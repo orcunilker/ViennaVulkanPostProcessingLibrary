@@ -23,6 +23,7 @@
 #include <speedlines_spv.h>
 #include <highlight_spv.h>
 #include <segmentation_spv.h>
+#include <merged_spv.h>
 
 // helpers that are only visible in this file
 namespace {
@@ -302,6 +303,7 @@ namespace vvppl {
         for (size_t i = 0; i < EFFECT_TYPE_COUNT; i++) {
             vkDestroyPipeline(m_device, m_pipelines[i], nullptr);
         }
+        vkDestroyPipeline(m_device, m_mergedPipeline, nullptr);
 
         vkDestroyPipelineLayout(m_device, m_pipelineLayout, nullptr);
 
@@ -407,6 +409,14 @@ namespace vvppl {
     void PostProcessing::setInvertPasses(uint32_t count) {
         addInvert();
         m_effects.assign(count, Effect{EFFECT_INVERT, m_pipelines[EFFECT_INVERT], nullptr, 0});
+    }
+
+    // measurement branch only: tone mapping, color grading and greyscale in one pass, for the benchmark
+    void PostProcessing::setMergedPass() {
+        if (m_mergedPipeline == VK_NULL_HANDLE) {
+            m_mergedPipeline = createPipeline(m_device, m_pipelineLayout, merged_spv, merged_spv_sizeInBytes);
+        }
+        m_effects.assign(1, Effect{EFFECT_TONEMAP, m_mergedPipeline, &m_mergedSettings, sizeof(MergedSettings)});
     }
 
     SolarizeSettings& PostProcessing::addSolarize() {
