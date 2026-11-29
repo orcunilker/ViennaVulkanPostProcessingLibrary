@@ -4,7 +4,7 @@ include(CTest)
 add_executable(testlib testlib.cpp)
 target_link_libraries(testlib PUBLIC vvppl)
 
-# headless test: zero, one and two effects on a 2x2 sRGB image, compared with values calculated on the CPU
+# headless test: six chains on a 2x2 sRGB image, compared with values calculated on the CPU
 add_executable(pixeltest pixeltest.cpp)
 target_link_libraries(pixeltest PUBLIC vvppl)
 

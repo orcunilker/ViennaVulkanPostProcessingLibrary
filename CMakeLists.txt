@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15) # same minimum as the Vienna Vulkan Engine V2
 project(
   "ViennaVulkanPostProcessingLibrary"
-  VERSION 1.0.1
+  VERSION 1.1.0
   DESCRIPTION "A post processing library for Vulkan."
   LANGUAGES CXX
 )
@@ -26,7 +26,7 @@ file(MAKE_DIRECTORY ${GENERATED_DIR})
 find_program(SLANGC slangc HINTS $ENV{VULKAN_SDK}/bin REQUIRED)
 
 set(SHADERS invert greyscale vignette filmgrain chromatic tonemap colorgrade dither
-  solarize sabattier emboss sobel speedlines highlight segmentation)
+  solarize sabattier emboss sobel speedlines highlight segmentation sharpen)
 set(GENERATED_HEADERS "")
 foreach(SHADER ${SHADERS})
   add_custom_command(

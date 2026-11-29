@@ -14,6 +14,7 @@
 #include <chromatic_spv.h>
 #include <tonemap_spv.h>
 #include <colorgrade_spv.h>
+#include <sharpen_spv.h>
 #include <dither_spv.h>
 #include <solarize_spv.h>
 #include <sabattier_spv.h>
@@ -371,6 +372,12 @@ namespace vvppl {
     }
     void PostProcessing::removeColorGrade() { removeEffect(EFFECT_COLOR_GRADE); }
 
+    SharpenSettings& PostProcessing::addSharpen() {
+        addEffect(EFFECT_SHARPEN, sharpen_spv, sharpen_spv_sizeInBytes, &m_sharpenSettings, sizeof(SharpenSettings));
+        return m_sharpenSettings;
+    }
+    void PostProcessing::removeSharpen() { removeEffect(EFFECT_SHARPEN); }
+
     SegmentationSettings& PostProcessing::addSegmentation() {
         addEffect(EFFECT_SEGMENTATION, segmentation_spv, segmentation_spv_sizeInBytes, &m_segmentationSettings,
                   sizeof(SegmentationSettings));
@@ -555,6 +562,53 @@ namespace vvppl {
         // copy the result into dst, the blit converts back to the format of dst
         vkCmdBlitImage(cmd, m_images[lastImage], VK_IMAGE_LAYOUT_GENERAL, dst, VK_IMAGE_LAYOUT_GENERAL, 1, &blit,
                        VK_FILTER_NEAREST);
+    }
+
+    // the barriers that a host records around the apply() above, with conservative stages and access masks
+    void PostProcessing::apply(VkCommandBuffer cmd, VkImage src, VkImageLayout srcLayout, VkImage dst,
+                               VkImageLayout dstLayout, VkImageLayout dstFinalLayout, uint32_t frameIndex) {
+        VkImageSubresourceRange range{};
+        range.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        range.baseMipLevel = 0;
+        range.levelCount = 1;
+        range.baseArrayLayer = 0;
+        range.layerCount = 1;
+
+        // src into GENERAL for the first blit, after every earlier write; if src is also dst, the blits write it too
+        VkImageMemoryBarrier toGeneral[2]{};
+        toGeneral[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        toGeneral[0].oldLayout = srcLayout;
+        toGeneral[0].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        toGeneral[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        toGeneral[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        toGeneral[0].image = src;
+        toGeneral[0].srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
+        toGeneral[0].dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+        toGeneral[0].subresourceRange = range;
+        if (dst == src) {
+            toGeneral[0].dstAccessMask |= VK_ACCESS_TRANSFER_WRITE_BIT;
+        }
+
+        // a different dst into GENERAL for the second blit, also after every earlier read of it
+        toGeneral[1] = toGeneral[0];
+        toGeneral[1].oldLayout = dstLayout;
+        toGeneral[1].image = dst;
+        toGeneral[1].dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+
+        const uint32_t count = dst == src ? 1 : 2;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
+                             nullptr, count, toGeneral);
+
+        apply(cmd, src, dst, frameIndex);
+
+        // dst into the layout of the host's next step, after the second blit has written it
+        VkImageMemoryBarrier toFinal = toGeneral[1];
+        toFinal.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+        toFinal.newLayout = dstFinalLayout;
+        toFinal.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        toFinal.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0,
+                             nullptr, 1, &toFinal);
     }
 
     void PostProcessing::resize(uint32_t width, uint32_t height) {

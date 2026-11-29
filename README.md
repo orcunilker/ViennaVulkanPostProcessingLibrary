@@ -14,7 +14,8 @@ at the University of Vienna (2026).
   layer for the tests
 - CMake 3.15 or higher and a C++20 compiler
 
-The library has only been tested on macOS with MoltenVK.
+The library is developed on macOS with MoltenVK. Version 1.0.1 was also built with MSVC and tested on Windows 11
+with an NVIDIA and an Intel GPU and their own Vulkan drivers.
 
 ## Building and testing
 
@@ -28,10 +29,11 @@ All three tests run with the validation layer enabled and fail if it reports an 
 
 - `tests/testlib.cpp` creates a device, clears a 256×256 image to red, applies all effects and
   writes the result to `build/tests/output.ppm`.
-- `tests/pixeltest.cpp` applies no effect, invert alone and greyscale with invert to a 2×2 sRGB
-  image and compares every pixel with the value calculated on the CPU. This checks the format
+- `tests/pixeltest.cpp` applies six chains to a 2×2 sRGB image and compares every pixel with the
+  value calculated on the CPU: no effect, invert alone and greyscale with invert check the format
   conversions of both blits and both internal images, which hold the result after an even and
-  after an odd number of effects.
+  after an odd number of effects. Tone mapping, color grading and the vignette check the shaders
+  of three pointwise effects against their formulas.
 - `tests/cleanuptest.cpp` lets each image allocation of the constructor and the creation of its
   pipeline layout fail once. When the test destroys the device, the validation layer reports every
   object that the failed constructor left behind.
@@ -44,7 +46,7 @@ With CMake's `FetchContent`:
 include(FetchContent)
 FetchContent_Declare(vvppl
   GIT_REPOSITORY https://github.com/orcunilker/ViennaVulkanPostProcessingLibrary.git
-  GIT_TAG v1.0.1)
+  GIT_TAG v1.1)
 FetchContent_MakeAvailable(vvppl)
 
 target_link_libraries(my_app PRIVATE vvppl)
@@ -73,6 +75,11 @@ vignette.intensity = 0.8f;
 // every frame, after rendering into image, with image in VK_IMAGE_LAYOUT_GENERAL
 pp.apply(cmd, image, image, frameIndex);
 
+// or, since version 1.1, with the layouts before and after the call, here for a swapchain image
+// that the host rendered into and presents afterwards; apply then records the barriers itself
+pp.apply(cmd, image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, image,
+         VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, frameIndex);
+
 // after the window size changed and vkDeviceWaitIdle
 pp.resize(newWidth, newHeight);
 ```
@@ -84,10 +91,12 @@ The host is responsible for the following:
   family supports graphics and compute.
 - `src` and `dst` have the size given to the constructor or `resize`, are in
   `VK_IMAGE_LAYOUT_GENERAL`, are single-sampled and have a color format that supports blits.
-  sRGB formats are fine.
+  sRGB formats are fine. The `apply` that takes the layouts changes both images into
+  `VK_IMAGE_LAYOUT_GENERAL` and `dst` afterwards into the final layout itself; `src` stays in
+  `VK_IMAGE_LAYOUT_GENERAL` unless it is also `dst`.
 - `src` has `VK_IMAGE_USAGE_TRANSFER_SRC_BIT`, `dst` has `VK_IMAGE_USAGE_TRANSFER_DST_BIT`.
-- After `apply`, `dst` was last written by a transfer. The next use of `dst` needs a barrier from
-  `VK_PIPELINE_STAGE_TRANSFER_BIT` and `VK_ACCESS_TRANSFER_WRITE_BIT`.
+- After the `apply` without layouts, `dst` was last written by a transfer. The next use of `dst`
+  needs a barrier from `VK_PIPELINE_STAGE_TRANSFER_BIT` and `VK_ACCESS_TRANSFER_WRITE_BIT`.
 - `frameIndex` is less than `framesInFlight`, and frames in flight at the same time use different
   indices.
 - The GPU no longer uses the library when `resize` is called or the instance is destroyed.
@@ -107,21 +116,22 @@ settings, and adding it again returns them.
 | 2 | Vignette | `addVignette` | Darkens the image towards the corners |
 | 3 | Tone mapping | `addTonemap` | Maps HDR colors to 0..1 with an ACES curve |
 | 4 | Color grading | `addColorGrade` | Gain, lift, gamma, contrast and saturation |
-| 5 | Hue segmentation | `addSegmentation` | Replaces every color by the nearest of a few hues |
-| 6 | Color highlight | `addHighlight` | Keeps colors close to a key color, desaturates the rest |
-| 7 | Greyscale | `addGreyscale` | Replaces the color by its luminance |
-| 8 | Invert | `addInvert` | Inverts every color channel |
-| 9 | Solarization | `addSolarize` | Inverts every channel above a threshold |
-| 10 | Sabattier effect | `addSabattier` | Mirrors every channel above a threshold |
-| 11 | Emboss | `addEmboss` | 3×3 relief filter |
-| 12 | Sobel | `addSobel` | Edge detection on the luminance |
-| 13 | Speed lines | `addSpeedLines` | Radial white lines around the center |
-| 14 | Film grain | `addFilmGrain` | Random noise that changes with time |
-| 15 | Dithering | `addDither` | Ordered 4×4 pattern against banding in 8-bit output |
+| 5 | Sharpening | `addSharpen` | Contrast-adaptive sharpening after AMD FidelityFX CAS (since 1.1) |
+| 6 | Hue segmentation | `addSegmentation` | Replaces every color by the nearest of a few hues |
+| 7 | Color highlight | `addHighlight` | Keeps colors close to a key color, desaturates the rest |
+| 8 | Greyscale | `addGreyscale` | Replaces the color by its luminance |
+| 9 | Invert | `addInvert` | Inverts every color channel |
+| 10 | Solarization | `addSolarize` | Inverts every channel above a threshold |
+| 11 | Sabattier effect | `addSabattier` | Mirrors every channel above a threshold |
+| 12 | Emboss | `addEmboss` | 3×3 relief filter |
+| 13 | Sobel | `addSobel` | Edge detection on the luminance |
+| 14 | Speed lines | `addSpeedLines` | Radial white lines around the center |
+| 15 | Film grain | `addFilmGrain` | Random noise that changes with time |
+| 16 | Dithering | `addDither` | Ordered 4×4 pattern against banding in 8-bit output |
 
-Each screenshot shows one effect alone on the same scene, rendered with version 3 of the Vienna
-Vulkan Engine at 960 × 540 and with settings chosen per effect. The dithering image uses strength 32
-instead of 1, so that the pattern becomes visible.
+Each screenshot shows one of the first 15 effects alone on the same scene, rendered with version 3
+of the Vienna Vulkan Engine at 960 × 540 and with settings chosen per effect. The dithering image
+uses strength 32 instead of 1, so that the pattern becomes visible.
 
 | ![No effect](docs/images/baseline.png) | ![Chromatic aberration](docs/images/chromatic.png) | ![Vignette](docs/images/vignette.png) | ![Tone mapping](docs/images/tonemap.png) |
 |:-:|:-:|:-:|:-:|
@@ -157,4 +167,5 @@ created and throws `std::runtime_error`.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). `shaders/sharpen.slang` follows the sharpen-only path of AMD FidelityFX CAS,
+which is also MIT licensed; its copyright and permission notice are at the top of that file.
