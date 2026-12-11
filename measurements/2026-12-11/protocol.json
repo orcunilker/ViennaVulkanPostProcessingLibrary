@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-11",
+  "purpose": "Third point of the supervisor's message of 2026-11-28: the cost of three pointwise effects of the chain (tonemapping, color grading, greyscale) in three separate passes compared with one pass of a shader that computes all three, as a number for the central design decision of separate passes. Repeats the series of 2026-11-29 with only the configurations of this point.",
+  "fixed_before_main_series": true,
+  "phases": [
+    "standalone",
+    "standalone-gpu"
+  ],
+  "program": "The builds of the series of 2026-11-29 (MyVVPP branch benchmark at 4d48a04, main with version 1.1 merged, merged pass and VVPP_CONFIGS in bench.sh, without local changes, built into build-merged-2026-11-29-release and -debug with Unix Makefiles and the compiler of the Command Line Tools, Apple clang 16.0.0, by build.sh). The SPIR-V of the 15 effects of version 1.0 is byte-identical to MyVVPP/build-release.",
+  "variants": {
+    "without timestamps": "standalone.csv, VVPP_GPU_TIMESTAMPS unset: the program records only apply() and writes gpu_ms = 0",
+    "with timestamps": "standalone-gpu.csv, VVPP_GPU_TIMESTAMPS=1: two timestamps directly before and after apply()"
+  },
+  "execution": "two sequential phases in one session; release build without validation or capture layers; MoltenVK ICD of Vulkan SDK 1.4.357.1; Python 3.13 from Homebrew and /bin/bash both native arm64; caffeinate -dims; AC power. Display on and unlocked, as in the series of 2026-10-25 and 2026-11-08; state recorded at the borders of both phases (session.json); the run stops at a switch to the battery or an input on the keyboard, trackpad or mouse since its start.",
+  "checks": "validation.json: every configuration of both variants once in the debug build with the validation layer (24 runs) and the tests testlib, pixeltest and cleanuptest, no message; checks.json: architecture, no layer in the release program, gpu_ms 0 without and positive with the variable; check-merged.json: the target images of tcg3 and merged after the last call, compared channel by channel at both sizes",
+  "pilot": "none: rounds, warm-up and timed calls are those of the series of 2026-11-29, which its pilot fixed",
+  "statistics": "Run means; per round the cost of a configuration as T(configuration) - T(empty); the saving of the merged pass as T(tcg3) - T(merged); pointwise t-based 95% confidence intervals; two-sided t tests and Wilcoxon signed-rank tests as a check; Holm over the two sizes per kind of time. The merged pass against the mean of the three effects alone is descriptive.",
+  "failure_policy": "Stop on a process failure; preserve partial data and logs. No slow valid observation is discarded.",
+  "standalone": {
+    "rounds": 20,
+    "warmup": 500,
+    "iterations": 500,
+    "sizes": [
+      [
+        1920,
+        1080
+      ],
+      [
+        3840,
+        2160
+      ]
+    ],
+    "configurations": [
+      "empty",
+      "tonemap",
+      "colorgrade",
+      "greyscale",
+      "tcg3",
+      "merged"
+    ],
+    "chains": {
+      "tcg3": [
+        "tonemap",
+        "colorgrade",
+        "greyscale"
+      ],
+      "merged": [
+        "tonemap, colorgrade and greyscale in one pass"
+      ]
+    },
+    "settings": "default settings of the library for every effect, also in the merged pass",
+    "expected_runs_per_variant": 240,
+    "order": "random resolution blocks per round; random configurations inside each block (bench.sh, sort -R)",
+    "measured": "bench: one process per run, 500 untimed and 500 timed calls of apply() with reset, recording, submission and vkQueueWaitIdle; mean call time on the CPU clock and, with timestamps, the mean interval between the two GPU timestamps"
+  }
+}
